@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Школьный дневник</title>
+<meta name="claude:search" content="Дневник школьника для 5–11 классов: расписание уроков, домашние задания с отметкой о выполнении и оценки со средним баллом по предметам. Оформлен как тетрадь в клетку. Планер ученика, электронный дневник.">
+<link href="https://fonts.googleapis.com/css2?family=Neucha&family=Golos+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* тетрадный лист: клетка, красные поля, синие чернила */
+:root{--paper:#fbfcfe;--grid:#dde6f3;--ink:#1b2a52;--muted:#5d6b8c;--blue:#2448c4;--red:#c9364a;--card:#fff;--line:#c5d2ea}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#121829;--grid:#1d2740;--ink:#e6ecfa;--muted:#99a7c8;--blue:#8aa6ff;--red:#ff7d8c;--card:#19213a;--line:#2f3d63}}
+:root[data-theme=dark]{color-scheme:dark;--paper:#121829;--grid:#1d2740;--ink:#e6ecfa;--muted:#99a7c8;--blue:#8aa6ff;--red:#ff7d8c;--card:#19213a;--line:#2f3d63}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/22px 22px;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);color:var(--ink);font:16px/1.45 "Golos Text",system-ui,sans-serif;min-height:100vh}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1,h2{font-family:Neucha,cursive;font-weight:400;margin:0}
+h1{font-size:40px;border-bottom:2px solid var(--red);padding-bottom:4px}h2{font-size:26px;margin:22px 0 8px;color:var(--blue)}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-width:0}
+button{cursor:pointer}nav button[aria-selected=true],.add{background:var(--blue);border-color:var(--blue);color:var(--paper);font-weight:600}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+form{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}form input[type=text]{flex:1 1 180px}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+li{display:flex;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}li:first-child{border:0}
+li>span.t{flex:1;overflow-wrap:anywhere}small{color:var(--muted);display:block}
+.done .t{text-decoration:line-through;color:var(--muted)}.late{color:var(--red)}
+.n{font:28px Neucha,cursive;color:var(--red);min-width:34px;text-align:center}
+.del{border:0;background:none;color:var(--muted);padding:4px 8px}
+#note{color:var(--muted);font-size:14px}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Мой дневник</h1>
+<p id="note">Загружаю записи…</p>
+<nav role="tablist">
+<button data-tab="today">Сегодня</button><button data-tab="lessons">Расписание</button><button data-tab="homework">Задания</button><button data-tab="grades">Оценки</button>
+</nav>
+<section id="today"></section>
+<section id="lessons" hidden>
+<form id="fl"><select id="ld" aria-label="День"></select><input id="ln" type="number" min="1" max="10" value="1" aria-label="Номер урока" style="width:72px"><input id="ls" type="text" placeholder="Предмет" aria-label="Предмет" required maxlength="60"><input id="lt" type="time" aria-label="Время начала" value="08:30"><button class="add">Добавить урок</button></form>
+<div id="out-l"></div></section>
+<section id="homework" hidden>
+<form id="fh"><input id="hs" type="text" placeholder="Предмет" aria-label="Предмет" required maxlength="60"><input id="hx" type="text" placeholder="Что задали" aria-label="Что задали" required maxlength="300"><input id="hd" type="date" aria-label="Сдать до" required><button class="add">Добавить задание</button></form>
+<div id="out-h"></div></section>
+<section id="grades" hidden>
+<form id="fg"><select id="sc" aria-label="Шкала"><option value="12">12-балльная</option><option value="5">5-балльная</option></select><input id="gs" type="text" placeholder="Предмет" aria-label="Предмет" required maxlength="60"><input id="gv" type="number" min="1" max="12" placeholder="Оценка" aria-label="Оценка" required style="width:100px"><button class="add">Добавить оценку</button></form>
+<div id="out-g"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const DAYS=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+const nice=s=>new Date(s+'T12:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+const demo=[[0,1,"ПФГ","08:15–08:50 · дистанційно"],[0,2,"Укр. мова","09:00–09:35 · дистанційно"],[0,3,"Геогр.","09:45–10:20 · дистанційно"],[0,5,"Хімія","11:45–12:30 · очно"],[0,6,"Іноз. мова","12:45–13:30 · очно"],[0,7,"Фіз. культ.","13:40–14:25 · очно"],[0,8,"Технології","14:35–15:20 · очно"],[1,1,"Біологія","08:15–08:50 · дистанційно"],[1,2,"Всесв. іст.","09:00–09:35 · дистанційно"],[1,3,"Мистецтво","09:45–10:20 · дистанційно"],[1,4,"Фізика","10:30–11:05 · дистанційно"],[1,5,"Іноз. мова","11:45–12:30 · очно"],[1,6,"Укр. літ.","12:45–13:30 · очно"],[1,7,"Фізика","13:40–14:25 · очно"],[1,8,"Геогр.","14:35–15:20 · очно"],[2,1,"Інформат. 1","08:15–08:50 · дистанційно"],[2,2,"Іст. Укр.","09:00–09:35 · дистанційно"],[2,3,"Зар. літ.","09:45–10:20 · дистанційно"],[2,4,"Фіз. культ.","10:30–11:05 · дистанційно"],[2,4,"Виховна","11:45–12:05 · очно"],[2,5,"Укр. мова","12:10–12:50 · очно"],[2,6,"Хімія","13:05–13:45 · очно"],[2,7,"Алгебра","13:55–14:35 · очно"],[2,8,"Геометрія","14:45–15:20 · очно"],[3,1,"Інформ. 2","08:15–08:50 · дистанційно"],[3,2,"Фіз. культ.","09:00–09:35 · дистанційно"],[3,3,"Зар. літ.","09:45–10:20 · дистанційно"],[3,4,"Інформ. 1","10:50–11:35 · очно"],[3,5,"Укр. мова","11:45–12:30 · очно"],[3,6,"Іноз. мова","12:45–13:30 · очно"],[3,7,"Фізика","13:40–14:25 · очно"],[3,8,"Інформ. 2","14:35–15:20 · очно"],[4,1,"Алгебра","08:15–08:50 · дистанційно"],[4,2,"Укр. літ.","09:00–09:35 · дистанційно"],[4,3,"Біологія","09:45–10:20 · дистанційно"],[4,5,"Алгебра","11:45–12:30 · очно"],[4,6,"Геометрія","12:45–13:30 · очно"],[4,7,"Укр. мова","13:40–14:25 · очно"],[4,8,"Іст. Укр.","14:35–15:20 · очно"]].map(([day,n,s,time],i)=>({id:'l'+String(i+1).padStart(2,'0'),kind:'lesson',day,n,s,time,demo:true}));
+let items=[],store=null,ready=false;
+const data=()=>items.some(x=>x.kind==='lesson')?items:items.concat(demo);
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function list(rows,empty){if(!rows.length)return el('p',empty);const u=el('ul');u.append(...rows);return u}
+function delBtn(x){const b=el('button','✕','del');b.setAttribute('aria-label','Удалить');b.hidden=!!x.demo;
+ b.onclick=()=>{if(b.dataset.sure)remove(x.id);else{b.dataset.sure=1;b.textContent='Удалить?';setTimeout(()=>{delete b.dataset.sure;b.textContent='✕'},3000)}};return b}
+function lessonRow(x){const li=el('li'),t=el('span',x.s,'t');t.append(el('small',x.time||''));li.append(el('span',x.n,'n'),t,delBtn(x));return li}
+function hwRow(x){const li=el('li',null,x.done?'done':''),c=el('input');c.type='checkbox';c.checked=x.done;c.disabled=!!x.demo;c.setAttribute('aria-label','Выполнено');
+ c.onchange=()=>save({...x,done:c.checked});
+ const t=el('span',x.s+': '+x.text,'t'),late=!x.done&&x.due<plus(0);t.append(el('small',(late?'Просрочено, было до ':'До ')+nice(x.due),late?'late':''));li.append(c,t,delBtn(x));return li}
+const lessonsOn=d=>data().filter(x=>x.kind==='lesson'&&x.day===d).sort((a,b)=>a.n-b.n||String(a.time).localeCompare(String(b.time)));
+const hw=()=>data().filter(x=>x.kind==='hw').sort((a,b)=>a.done-b.done||a.due.localeCompare(b.due));
+function render(){
+ let w=(new Date().getDay()+6)%7;const sun=w===6;if(sun)w=0;
+ $('today').replaceChildren(el('h2',(sun?'Завтра, ':'Сегодня, ')+DAYS[w].toLowerCase()),list(lessonsOn(w).map(lessonRow),'Уроков нет. Добавьте их во вкладке «Расписание».'),
+  el('h2','Что нужно сделать'),list(hw().filter(x=>!x.done).map(hwRow),'Всё сделано.'));
+ $('out-l').replaceChildren(...DAYS.flatMap((d,i)=>{const r=lessonsOn(i);return r.length?[el('h2',d),list(r.map(lessonRow))]:[]}));
+ $('out-h').replaceChildren(el('h2','Домашние задания'),list(hw().map(hwRow),'Заданий пока нет.'));
+ const sc=+$('sc').value,by=new Map();
+ data().filter(x=>x.kind==='grade'&&x.scale===sc).sort((a,b)=>a.at-b.at).forEach(x=>{const k=x.s.trim().toLowerCase();if(!by.has(k))by.set(k,[]);by.get(k).push(x)});
+ const rows=[...by.values()].map(g=>{const li=el('li'),t=el('span',g[0].s,'t'),marks=el('small');
+  g.forEach(x=>{const b=el('button',x.v,'del');b.title='Удалить оценку';b.disabled=!!x.demo;b.onclick=()=>{if(b.dataset.sure)remove(x.id);else{b.dataset.sure=1;b.textContent=x.v+' удалить?';setTimeout(()=>{delete b.dataset.sure;b.textContent=x.v},3000)}};marks.append(b)});
+  t.append(marks);const a=el('span',(g.reduce((s,x)=>s+x.v,0)/g.length).toFixed(1).replace('.',','),'n');a.title='Средний балл';li.append(t,a);return li});
+ $('out-g').replaceChildren(el('h2','Средний балл'),list(rows,'Оценок по этой шкале пока нет.'));
+}
+const local=()=>{try{return JSON.parse(localStorage.getItem('diary')||'[]')}catch(e){return[]}};
+function note(extra){$('note').textContent=extra||((store?'Записи сохраняются в вашем аккаунте.':'Записи сохраняются только в этом браузере.'))}
+function persist(){try{localStorage.setItem('diary',JSON.stringify(items))}catch(e){note('Браузер не даёт сохранить записи: они пропадут после закрытия страницы.');return}note()}
+async function save(x){if(store&&x.kind==='lesson'&&!items.some(i=>i.kind==='lesson')){try{for(const{id,demo:_,...body}of demo)await store.doc(id).set(body)}catch(e){note('Не удалось сохранить. Попробуйте ещё раз.');return false}}
+if(!ready){note('Подождите, записи ещё загружаются.');render();return false}
+ if(store){try{const{id,...body}=x;await store.doc(id).set(body)}catch(e){note('Не удалось сохранить. Проверьте сеть и попробуйте ещё раз.');render();return false}}
+ else{items=items.filter(i=>i.id!==x.id).concat(x);persist();render()}return true}
+async function remove(id){if(store){try{await store.doc(id).delete()}catch(e){note('Не удалось удалить. Попробуйте ещё раз.')}}else{items=items.filter(i=>i.id!==id);persist();render()}}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function submit(form,make,clear){$(form).onsubmit=async e=>{e.preventDefault();if(await save({id:uid(),...make()}))clear.forEach(i=>$(i).value='')}}
+submit('fl',()=>({kind:'lesson',day:+$('ld').value,n:+$('ln').value||1,s:$('ls').value.trim(),time:$('lt').value}),['ls']);
+submit('fh',()=>({kind:'hw',s:$('hs').value.trim(),text:$('hx').value.trim(),due:$('hd').value,done:false}),['hs','hx']);
+submit('fg',()=>({kind:'grade',s:$('gs').value.trim(),v:+$('gv').value,scale:+$('sc').value,at:Date.now()}),['gv']);
+DAYS.forEach((d,i)=>$('ld').add(new Option(d,i)));$('hd').value=plus(1);
+try{$('sc').value=localStorage.getItem('scale')||'12'}catch(e){}
+$('gv').max=$('sc').value;
+$('sc').onchange=()=>{$('gv').max=$('sc').value;try{localStorage.setItem('scale',$('sc').value)}catch(e){}render()};
+function tab(n){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===n));document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==n)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));tab('today');render();
+function useLocal(){store=null;items=local();try{if(!localStorage.getItem('seeded')){if(!items.some(x=>x.kind==='lesson'))items=items.concat(demo.map(({demo:_,...x})=>x));localStorage.setItem('diary',JSON.stringify(items));localStorage.setItem('seeded','1')}}catch(e){}ready=true;note();render()}
+(async()=>{try{
+ const db=window.claude&&await claude.use('db'),user=db&&await claude.use('user'),id=user&&await user.id();
+ if(!id)return useLocal();
+ store=db.collection('data/users/'+id);
+ const timer=setTimeout(()=>note('Записи долго загружаются. Проверьте сеть.'),10000);
+ store.onSnapshot(q=>{clearTimeout(timer);items=q.docs.map(d=>({...d.data(),id:d.id}));ready=true;note();render()},()=>{clearTimeout(timer);ready=false;note('Не удалось загрузить записи. Обновите страницу.')});
+}catch(e){useLocal()}})();
+</script></body></html>
